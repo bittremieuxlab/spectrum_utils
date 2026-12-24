@@ -26,14 +26,17 @@ import spectrum_utils.spectrum as sus
 
 
 spectra = []
-with pyteomics.mgf.read("spectra.mgf") as reader:
-    for spectrum_dict in reader:
+# use_index=False reads the spectra in order; the default indexed reader
+# skips spectra without a TITLE.
+with pyteomics.mgf.read("spectra.mgf", use_index=False) as reader:
+    for i, spectrum_dict in enumerate(reader):
         params = spectrum_dict["params"]
         # The charge is missing for some spectra; use 0 for unknown.
         charge = params.get("charge")
         spectra.append(
             sus.MsmsSpectrum(
-                identifier=params["title"],
+                # Use the spectrum index if the TITLE is missing.
+                identifier=params.get("title", str(i)),
                 precursor_mz=params["pepmass"][0],
                 precursor_charge=int(charge[0]) if charge else 0,
                 mz=spectrum_dict["m/z array"],
@@ -49,6 +52,7 @@ mzML files contain MS1 and MS/MS spectra, so we only keep spectra with MS level 
 The precursor information is nested within the `"precursorList"` of each spectrum.
 
 ```python
+import numpy as np
 import pyteomics.mzml
 import spectrum_utils.spectrum as sus
 
@@ -60,9 +64,11 @@ with pyteomics.mzml.read("spectra.mzML") as reader:
             continue
         precursor = spectrum_dict["precursorList"]["precursor"][0]
         selected_ion = precursor["selectedIonList"]["selectedIon"][0]
-        retention_time = spectrum_dict["scanList"]["scan"][0]["scan start time"]
+        # The scan start time is optional in mzML.
+        scan = spectrum_dict["scanList"]["scan"][0]
+        retention_time = scan.get("scan start time", np.nan)
         # mzML files usually store the retention time in minutes.
-        if retention_time.unit_info == "minute":
+        if getattr(retention_time, "unit_info", None) == "minute":
             retention_time = retention_time * 60
         spectra.append(
             sus.MsmsSpectrum(
