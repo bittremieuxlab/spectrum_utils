@@ -12,6 +12,7 @@ Here we briefly introduce spectrum_utils' spectrum processing and visualization 
 
 IO functionality to read spectra from MS data files is not directly included in spectrum_utils.
 Instead you can use excellent libraries to read a variety of mass spectrometry data formats such as [Pyteomics](https://pyteomics.readthedocs.io/) or [pymzML](https://pymzml.readthedocs.io/).
+See [Reading spectra from files](io.md) for examples.
 
 ```python
 import matplotlib.pyplot as plt

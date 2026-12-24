@@ -35,6 +35,7 @@ maxdepth: 1
 
 install
 quickstart
+io
 annotating
 plotting
 runtime
