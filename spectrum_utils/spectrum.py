@@ -137,17 +137,26 @@ class MsmsSpectrumJit:
         fragment_tol_mode: str,
         isotope: int = 0,
     ) -> MsmsSpectrumJit:
-        # TODO: This assumes [M+H]x charged ions.
+        # TODO: This assumes [M+H]x or [M-H]x charged ions.
         adduct_mass = 1.007825
+        # Negative precursor charges are treated as deprotonated ions, and an
+        # unknown precursor charge (0) as a single charge, so that at least
+        # the peak at the precursor m/z is removed.
+        sign = -1.0 if self.precursor_charge < 0 else 1.0
+        # Widen the int8 charge first, abs(-128) overflows in int8.
+        precursor_charge = max(abs(np.int64(self.precursor_charge)), 1)
         neutral_mass = (
-            self.precursor_mz - adduct_mass
-        ) * self.precursor_charge
+            self.precursor_mz - sign * adduct_mass
+        ) * precursor_charge
         c_mass_diff = 1.003355
         remove_mz = [
-            (neutral_mass + iso * c_mass_diff) / charge + adduct_mass
-            for charge in range(self.precursor_charge, 0, -1)
+            (neutral_mass + iso * c_mass_diff) / charge + sign * adduct_mass
+            for charge in range(precursor_charge, 0, -1)
             for iso in range(isotope + 1)
         ]
+        # The scan below assumes sorted m/z values, which does not hold when
+        # isotope peaks of a higher charge state pass a lower charge state.
+        remove_mz.sort()
         mask = np.full_like(self._mz, True, np.bool_)
         mz_i = remove_i = 0
         while mz_i < len(self._mz) and remove_i < len(remove_mz):
@@ -563,6 +572,11 @@ class MsmsSpectrum:
     ) -> "MsmsSpectrum":
         """
         Remove fragment peak(s) close to the precursor m/z.
+
+        Peaks are removed for all charge states from the precursor charge down
+        to a single charge. Negative precursor charges are treated as
+        deprotonated ions, and an unknown precursor charge (0) as a single
+        charge.
 
         Note: This peak manipulation will reset any ProForma annotations
         that were applied previously.
