@@ -348,6 +348,48 @@ def test_remove_precursor_peak_charge():
     assert len(spec.intensity) <= num_peaks - 3
 
 
+@pytest.mark.parametrize("precursor_charge", [-1, -2, -3])
+def test_remove_precursor_peak_negative_charge(precursor_charge):
+    hydrogen_mass = 1.007825
+    precursor_mz = 456.789
+    neutral_mass = (precursor_mz + hydrogen_mass) * abs(precursor_charge)
+    precursor_peaks = [
+        neutral_mass / charge - hydrogen_mass
+        for charge in range(abs(precursor_charge), 0, -1)
+    ]
+    other_peaks = [150.0, 250.0]
+    mz = np.sort(np.asarray(other_peaks + precursor_peaks))
+    spec = spectrum.MsmsSpectrum(
+        "test_spectrum", precursor_mz, precursor_charge, mz, np.ones(len(mz))
+    )
+    spec.remove_precursor_peak(10, "ppm")
+    np.testing.assert_allclose(spec.mz, other_peaks)
+
+
+def test_remove_precursor_peak_unknown_charge():
+    precursor_mz = 456.789
+    other_peaks = [150.0, 250.0]
+    mz = np.asarray(other_peaks + [precursor_mz, precursor_mz + 1.003355])
+    spec = spectrum.MsmsSpectrum(
+        "test_spectrum", precursor_mz, 0, mz, np.ones(len(mz))
+    )
+    spec.remove_precursor_peak(10, "ppm", isotope=1)
+    np.testing.assert_allclose(spec.mz, other_peaks)
+
+
+def test_remove_precursor_peak_positive_charge_unchanged():
+    hydrogen_mass = 1.007825
+    precursor_mz = 456.789
+    other_peaks = [150.0, 250.0]
+    singly_charged = (precursor_mz - hydrogen_mass) * 2 + hydrogen_mass
+    mz = np.asarray(other_peaks + [precursor_mz, singly_charged])
+    spec = spectrum.MsmsSpectrum(
+        "test_spectrum", precursor_mz, 2, mz, np.ones(len(mz))
+    )
+    spec.remove_precursor_peak(10, "ppm")
+    np.testing.assert_allclose(spec.mz, other_peaks)
+
+
 def test_remove_precursor_peak_isotope():
     num_peaks = 150
     mz = np.random.uniform(100, 1400, num_peaks)

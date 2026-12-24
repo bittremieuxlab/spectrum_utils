@@ -137,15 +137,20 @@ class MsmsSpectrumJit:
         fragment_tol_mode: str,
         isotope: int = 0,
     ) -> MsmsSpectrumJit:
-        # TODO: This assumes [M+H]x charged ions.
+        # TODO: This assumes [M+H]x or [M-H]x charged ions.
         adduct_mass = 1.007825
+        # Negative precursor charges are treated as deprotonated ions, and an
+        # unknown precursor charge (0) as a single charge, so that at least
+        # the peak at the precursor m/z is removed.
+        sign = -1.0 if self.precursor_charge < 0 else 1.0
+        precursor_charge = max(abs(self.precursor_charge), 1)
         neutral_mass = (
-            self.precursor_mz - adduct_mass
-        ) * self.precursor_charge
+            self.precursor_mz - sign * adduct_mass
+        ) * precursor_charge
         c_mass_diff = 1.003355
         remove_mz = [
-            (neutral_mass + iso * c_mass_diff) / charge + adduct_mass
-            for charge in range(self.precursor_charge, 0, -1)
+            (neutral_mass + iso * c_mass_diff) / charge + sign * adduct_mass
+            for charge in range(precursor_charge, 0, -1)
             for iso in range(isotope + 1)
         ]
         mask = np.full_like(self._mz, True, np.bool_)
@@ -563,6 +568,11 @@ class MsmsSpectrum:
     ) -> "MsmsSpectrum":
         """
         Remove fragment peak(s) close to the precursor m/z.
+
+        Peaks are removed for all charge states from the precursor charge down
+        to a single charge. Negative precursor charges are treated as
+        deprotonated ions, and an unknown precursor charge (0) as a single
+        charge.
 
         Note: This peak manipulation will reset any ProForma annotations
         that were applied previously.
