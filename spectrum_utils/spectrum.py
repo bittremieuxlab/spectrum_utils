@@ -143,7 +143,8 @@ class MsmsSpectrumJit:
         # unknown precursor charge (0) as a single charge, so that at least
         # the peak at the precursor m/z is removed.
         sign = -1.0 if self.precursor_charge < 0 else 1.0
-        precursor_charge = max(abs(self.precursor_charge), 1)
+        # Widen the int8 charge first, abs(-128) overflows in int8.
+        precursor_charge = max(abs(np.int64(self.precursor_charge)), 1)
         neutral_mass = (
             self.precursor_mz - sign * adduct_mass
         ) * precursor_charge
@@ -153,6 +154,9 @@ class MsmsSpectrumJit:
             for charge in range(precursor_charge, 0, -1)
             for iso in range(isotope + 1)
         ]
+        # The scan below assumes sorted m/z values, which does not hold when
+        # isotope peaks of a higher charge state pass a lower charge state.
+        remove_mz.sort()
         mask = np.full_like(self._mz, True, np.bool_)
         mz_i = remove_i = 0
         while mz_i < len(self._mz) and remove_i < len(remove_mz):
