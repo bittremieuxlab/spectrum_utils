@@ -609,3 +609,34 @@ def test_annotate_proforma_neutral_loss():
             neutral_losses={neutral_loss[0]: -neutral_loss[1]},
         )
         assert np.count_nonzero(spec.annotation) >= len(fragment_mz)
+
+
+def test_annotate_proforma_chimeric():
+    peptides = ["VLHPLEGAVVIIFK", "SYELPDGQVITIGNER"]
+    fragments = sorted(
+        (fragment_mz, f"{analyte_number}@{fragment.ion_type}")
+        for analyte_number, peptide in enumerate(peptides, 1)
+        for fragment, fragment_mz in fa.get_theoretical_fragments(
+            proforma.parse(peptide)[0]
+        )
+    )
+    mz = [fragment_mz for fragment_mz, _ in fragments]
+    spec = spectrum.MsmsSpectrum("test_spectrum", 760, 2, mz, np.ones(len(mz)))
+    spec.annotate_proforma("+".join(f"{p}/2" for p in peptides), 10, "ppm")
+    # Every peak is explained by the peptide that it originates from.
+    for (_, expected), interpretation in zip(fragments, spec.annotation):
+        assert expected in [
+            f"{annotation.analyte_number}@{annotation.ion_type}"
+            for annotation in interpretation.fragment_annotations
+        ]
+
+
+def test_annotate_proforma_chimeric_shared_peak():
+    # Both peptides have the same y1 ion.
+    mz = fa.get_theoretical_fragments(proforma.parse("GK")[0], "y")[0][1]
+    spec = spectrum.MsmsSpectrum("test_spectrum", 500, 2, [mz], [1])
+    spec.annotate_proforma("PEPTIDEK/2+ACDEFGK/2", 10, "ppm")
+    assert str(spec.annotation[0]) == "1@y1/0.0ppm,2@y1/0.0ppm"
+    # Annotating again replaces the previous annotation.
+    spec.annotate_proforma("PEPTIDEK/2", 10, "ppm")
+    assert str(spec.annotation[0]) == "y1/0.0ppm"

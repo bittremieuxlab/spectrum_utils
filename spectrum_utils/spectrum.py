@@ -757,7 +757,10 @@ class MsmsSpectrum:
             )
             fragment_i = 0
             for peak_i, peak_mz in enumerate(self.mz):
-                pi = fa.PeakInterpretation()
+                # Combine annotations from all proteoforms (chimeric spectra).
+                if self._annotation[peak_i] is None:
+                    self._annotation[peak_i] = fa.PeakInterpretation()
+                pi = self._annotation[peak_i]
                 while (
                     fragment_i < len(fragments)
                     and mass_diff(peak_mz, fragments[fragment_i][1])
@@ -783,7 +786,6 @@ class MsmsSpectrum:
                     )
                     pi.fragment_annotations.append(fragment)
                     i += 1
-                self.annotation[peak_i] = pi
             if analyte_number is not None:
                 analyte_number += 1
 
